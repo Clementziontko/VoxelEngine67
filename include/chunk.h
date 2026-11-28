@@ -37,7 +37,8 @@ public:
     // Core chunk methods
     void UpdateChunk(const glm::ivec3& chunkPos, const glm::ivec3& blockPos, BlockAction action, 
                      std::vector<ChunkG>& Chunks, std::unordered_map<glm::ivec3, size_t, IVec3Hash>& chunkPositions);
-    void Draw(ShaderManager& shader, CAM& cam);
+    void simpleDepthDraw(ShaderManager& shader);
+    void Draw(ShaderManager& shader, CAM& cam, const glm::mat4& lightSpaceMatrix);
     void CreateMeshVertices(const std::vector<ChunkG>& Chunks, const std::unordered_map<glm::ivec3, size_t, IVec3Hash>& chunkPositions);
     void SettingAttributesForChunk();
 
@@ -124,6 +125,7 @@ private:
     bool ifHasBlockAt(const glm::ivec3& Pos, const std::unordered_map<glm::ivec3, size_t, IVec3Hash>& blockPositions);
     std::vector<glm::ivec3> checkWhatChunkIsToChangeWhenBlockIsOnChunkBorder(const glm::ivec3& blokPos, const glm::ivec3& chunkPos);
     void UpdateChunkIfHeIsDirty(const std::vector<ChunkG>& Chunks, const std::unordered_map<glm::ivec3, size_t, IVec3Hash>& chunkPositions);
+    void printMat4(const std::string& name, const glm::mat4& mat);
 };
 
 

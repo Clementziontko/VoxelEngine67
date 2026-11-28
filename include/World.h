@@ -36,7 +36,8 @@ class World{
 
 
                      void RayCast(RayCastCollision& rayCast, CAM& cam, ChunkG& Chunk, float& tChunks, float& tBlocks);
-                     void DrawChunk(ShaderManager& shader, CAM& cam, ChunkG& Chunk);
+                     void simpleDepthDraw(ShaderManager& shader, ChunkG& Chunk);
+                     void DrawChunk(ShaderManager& shader, CAM& cam, ChunkG& Chunk, const glm::mat4& lightSpaceMatrix);
 
 
 

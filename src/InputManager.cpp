@@ -28,3 +28,16 @@ bool InputManager::PPMClicked(GLFWwindow* window) {
     }
 }
 
+bool InputManager::PClicked(GLFWwindow* window){
+    bool PKeyIsPressed = glfwGetMouseButton(window, GLFW_KEY_P) == GLFW_PRESS;
+    bool PKeyClicked = PKeyIsPressed && !PKeyWasClicked;
+    if (PKeyClicked) {
+        PKeyWasClicked = PKeyIsPressed;
+        return true;
+    }
+    else {
+        PKeyWasClicked = PKeyIsPressed;
+        return false;
+    }
+}
+

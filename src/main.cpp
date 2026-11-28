@@ -15,6 +15,7 @@
 #include <sstream>
 #include <string>
 #include <chrono>
+#include <iomanip>
 
 #include "Camera.h"
 #include "Display.h"
@@ -33,6 +34,7 @@
 #include "World.h"
 #include "rayCastCollisionAABB.h"
 #include "cubeMapSkyTexture.h"
+#include "shadow.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -52,16 +54,19 @@ void mouse_callback_wrapper(GLFWwindow* window, double xpos, double ypos){
     }
 }
 
+void renderQuad(unsigned int& quadVAO, unsigned int& quadVBO);
 
 constexpr unsigned int SCR_WIDTH = 800;
 constexpr unsigned int SCR_HEIGHT = 600;
+constexpr unsigned int SHADOW_WIDTH = 2048;
+constexpr unsigned int SHADOW_HEIGHT =2048;
 
 
 int main(){
     Display display(SCR_WIDTH, SCR_HEIGHT);
     glfwWindowHint(GLFW_STENCIL_BITS, 8);
-
-    
+    unsigned int quadVAO = 0;
+    unsigned int quadVBO = 0;
 /////Shaders Creating ------------------------------------------------------------------------------
 ShaderManager CubeShader(
     "assets/shaders/cubeShader.vert",
@@ -89,6 +94,18 @@ ShaderManager cubeMapShader(
     "assets/shaders/cubeMapShader.vert",
     "assets/shaders/cubeMapShader.frag"
 );
+
+ShaderManager shadowSimpleShader(
+    "assets/shaders/shadowDepthShader.vert",
+    "assets/shaders/shadowDepthShader.frag"
+);
+
+ShaderManager debugShadowShader(
+    "assets/shaders/debugShadow.vert",
+    "assets/shaders/debugShadow.frag"
+);
+
+
 //-------------------------------------------------------------------------------------------------------
 
 
@@ -218,7 +235,7 @@ ShaderManager cubeMapShader(
 
 
 ////World Generation --------------------------------------------------------------------------------------
-    World world(200);
+    World world(500);
     for(auto& chunk : world.GetChunksVec())
     {
         chunk.CreateMeshVertices(world.GetChunksVec(), world.GetChunksVecPos());
@@ -228,7 +245,8 @@ ShaderManager cubeMapShader(
 
 
 ////Needed objects Creating ---------------------------------------------------------------------------------
-    Frustum frustum;
+    Frustum PlayerFrustum;
+    Frustum LightFrustum;
     RayCastCollision RayCast;
     BlockBoundingBox CollisionBox;
     InputManager Input;
@@ -236,9 +254,11 @@ ShaderManager cubeMapShader(
 
 
 ////Creating textures ---------------------------------------------------------------------------------------
-    TextureSingle tx0("assets/textures/DMdirt.png", 0, false);
+    TextureSingle tx0("assets/textures/dirt.png", 0, false);
     TextureSingle tx1("assets/textures/SMdirt.png", 1, false); 
     CubeMapTexture cubeMapSkytx2("assets/textures/Cubemap_Sky_21-512x512.png", 2, false); //21
+    ShadowScene shadowScene(SHADOW_WIDTH, SHADOW_HEIGHT, 3);
+    shadowScene.getLightEye(world.getSun().direction, cam.getViewPos());
     tx0.load();
     tx1.load();
     cubeMapSkytx2.load();
@@ -246,8 +266,16 @@ ShaderManager cubeMapShader(
     CubeShader.shaderRun();
     CubeShader.uniformSetInt("texture_diffuse1", 0); 
     CubeShader.uniformSetInt("texture_specular1", 1);
+
     cubeMapShader.shaderRun();
     cubeMapShader.uniformSetInt("skybox", 2);
+
+    // debugShadowShader.shaderRun();
+    // debugShadowShader.uniformSetInt("depthMap", 3); 
+
+    CubeShader.shaderRun();
+    CubeShader.uniformSetInt("shadowMap", 3); 
+    cubeMapShader.shaderRun();
 //------------------------------------------------------------------------------------------------------------
 
     glm::mat4 projection  = glm::mat4(1.0f);
@@ -275,7 +303,14 @@ ShaderManager cubeMapShader(
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 //-----------------------------------------------------------------------------------------------------------------------------------------
     
+    static bool enableLightFrustumCulling = false;
+static GLuint shadowGpuQuery = 0;
+static bool queryInitialized = false;
 
+if (!queryInitialized) {
+    glGenQueries(1, &shadowGpuQuery);
+    queryInitialized = true;
+}
     while (!glfwWindowShouldClose(display.window) && display.running){
         processInput(display.window);
 
@@ -295,18 +330,45 @@ ShaderManager cubeMapShader(
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
         glStencilMask(0x00);
+//////////Shadow Initialization START UP AND RENDERING SCENE TO THE DEPTHBUFFER FBO--------------------------------------------------------------------------
+        
+        //shadowScene.getLightEye(world.getSun().direction, cam.getViewPos());
+        shadowScene.updateLightSpaceMatrix(world.getSun().direction, cam.getViewPos());
+        LightFrustum.UpdatePV(shadowScene.getLSM());
+        shadowSimpleShader.shaderRun();
+        shadowSimpleShader.uniformSetMat("lightSpaceMatrix", shadowScene.getLSM());
 
+        glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
+        shadowScene.bindFBO();
+        glClear(GL_DEPTH_BUFFER_BIT);
+
+        int drawnChunks = 0;
+        int culledChunks = 0;
+        for(auto& Chunk : world.GetChunksVec()){                  
+                if(LightFrustum.CheckIfChunkIsToCull(Chunk.getChunkpos())){
+                  ++culledChunks;
+                    continue;                                         
+                }
+            world.simpleDepthDraw(shadowSimpleShader, Chunk);
+            ++drawnChunks;
+        }    
+                                                         
+        shadowScene.unBindFBO();
 
 //////////Cube Model =  Settings, Drawing World, RayCast, Drawing Bounding Box--------------------------------------------------------------------------
+        glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         CubeShader.shaderRun();    
         tx0.textureBind();
         tx1.textureBind();
+        shadowScene.bindTexture();
+        
         bool CzyRobicRayCast = false;
        
         if(cam.cameraMoved() || cam.cameraRotated() || czyZmianaSwiata){ CzyRobicRayCast = true; }
         czyZmianaSwiata = false;
-        frustum.UpdatePV(projection, cam.getView());
+        PlayerFrustum.UpdatePV(projection * cam.getView());
         if(CzyRobicRayCast)
         {
             if(world.getRayCastResults().block != nullptr && world.getRayCastResults().chunk != nullptr)
@@ -324,33 +386,31 @@ ShaderManager cubeMapShader(
        cam.updatingPreviousFramesCamVariables();
         for(auto& Chunk : world.GetChunksVec()){
 
-            if(frustum.CheckIfChunkIsToCull(Chunk.getChunkpos())){
+            if(PlayerFrustum.CheckIfChunkIsToCull(Chunk.getChunkpos())){
+                 //++culledChunks;
                 continue;
             }
             chunkiRenderowane++;
             totalVertices += Chunk.GetChunkMeshVertices().size();
 
-            world.DrawChunk(CubeShader, cam, Chunk);
-
+            world.DrawChunk(CubeShader, cam, Chunk, shadowScene.getLSM());
+          //  ++drawnChunks;
             if(CzyRobicRayCast){ world.RayCast(RayCast, cam, Chunk, tChunks, tBlocks); }
       
         }
+        // std::cout<< "Drawn: " << drawnChunks << " | "
+        // << "Culled: " << culledChunks << " | "<<std::endl;
 
 //////////Sky Box Shader Setting---------------------------------------------------------------------------------------------------------------
         cubeMapShader.shaderRun();
         cubeMapSkytx2.textureBind();
         glDepthFunc(GL_LEQUAL); 
-        // glDepthMask(GL_FALSE);
 
         skyBox.Draw();
 
-        // glBindVertexArray(skyboxVAO);
-        // glDrawArrays(GL_TRIANGLES, 0, 36);
-
-        // glDepthMask(GL_TRUE);
         glDepthFunc(GL_LESS);
 
-
+//////////Modyfikacja Swiata---------------------------------------------------------------------------------------------------------------
 
         if(world.getRayCastResults().block != nullptr && world.getRayCastResults().chunk != nullptr){
             CollisionBox.Draw(boxHighlighterShader, faceHighlighterShader, world.getRayCastResults().block->pos, world.getRayCastResults().hitFace);
@@ -380,3 +440,6 @@ ShaderManager cubeMapShader(
     }
     return 0;
 }
+
+
+

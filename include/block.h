@@ -53,7 +53,7 @@ struct PointLight {
 
 // Represents directional sunlight for global scene illumination
 struct Sun {
-    glm::vec3 direction = glm::vec3(-0.85f, -0.3f, -0.1f); // Kierunek dopasowany do słońca po prawej
+    glm::vec3 direction = glm::vec3(-1.0f, -0.2f, -0.0f); // Kierunek dopasowany do słońca po prawej
     glm::vec3 ambient   = glm::vec3(0.12f, 0.15f, 0.22f); // Ciemny, chłodny błękit w cieniach (odbicie od nieba)
     glm::vec3 diffuse   = glm::vec3(1.2f,  0.85f, 0.5f);  // Intensywne, ciepłe złoto-pomarańczowe światło słoneczne
     glm::vec3 specular  = glm::vec3(0.5f,  0.4f,  0.3f);  // Delikatny połysk na krawędziach wokseli

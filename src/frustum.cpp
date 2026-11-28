@@ -4,8 +4,8 @@
 #include <glm/gtc/matrix_access.hpp>
 
 
-void Frustum::UpdatePV(const glm::mat4& projection, const glm::mat4& view){
-    pvMatrix = projection * view;
+void Frustum::UpdatePV(const glm::mat4& pv){
+    pvMatrix = pv;
 }
 
 float Frustum::matricesEquazion(const glm::vec4& plane, const glm::vec3& positiveVertex){

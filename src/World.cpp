@@ -193,8 +193,14 @@ void World::RayCast(RayCastCollision& rayCast, CAM& cam, ChunkG& Chunk, float& t
         }
 }
 
-void World::DrawChunk(ShaderManager& shader, CAM& cam, ChunkG& Chunk){
-    Chunk.Draw(shader, cam);
+void World::simpleDepthDraw(ShaderManager& shader, ChunkG& Chunk){
+    Chunk.simpleDepthDraw(shader);
 }
+
+void World::DrawChunk(ShaderManager& shader, CAM& cam, ChunkG& Chunk, const glm::mat4& lightSpaceMatrix){
+    Chunk.Draw(shader, cam, lightSpaceMatrix);
+}
+
+
 
 

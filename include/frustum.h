@@ -15,7 +15,7 @@ class Frustum{
 
         const glm::mat4& GetPV() const { return pvMatrix; }
 
-        void UpdatePV(const glm::mat4& projection, const glm::mat4& view); 
+        void UpdatePV(const glm::mat4& pv); 
 
     private:
         glm::mat4 pvMatrix;

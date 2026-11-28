@@ -3,6 +3,7 @@
 #include <cmath>
 #include <unordered_map>
 #include <cstddef>
+#include <iomanip>
 
 // Constructor: initialize chunk with global chunks reference and position map
 ChunkG::ChunkG(std::vector<ChunkG>& chunks, std::unordered_map<glm::ivec3, size_t, IVec3Hash>& chunkPositions) {}
@@ -133,12 +134,25 @@ void ChunkG::SettingAttributesForChunk() {
     glBindVertexArray(0);
 }
 
+void ChunkG::simpleDepthDraw(ShaderManager& shader){
+    glm::mat4 cube(1.0f);
+    cube = glm::translate(cube, glm::vec3(0.0f));
+    shader.uniformSetMat("model", cube);
+    
+    glBindVertexArray(VAO);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(meshVertices.size()));
+    glBindVertexArray(0);
+}
+
 // Draw the chunk mesh using the active shader and camera view
-void ChunkG::Draw(ShaderManager& shader, CAM& cam) {
+void ChunkG::Draw(ShaderManager& shader, CAM& cam, const glm::mat4& lightSpaceMatrix) {
+    shader.shaderRun();
     shader.uniformSetInt("blinn", 1);
     shader.uniformSetInt("gamma", 1);
     shader.uniformSetInt("StencilTest", 0);
     shader.uniformSetVec3("viewPos", cam.getViewPos());
+    // printMat4("lightSpaceMatrix", lightSpaceMatrix);
+    shader.uniformSetMat("lightSpaceMatrix", lightSpaceMatrix);
     
     glm::mat4 cube(1.0f);
     cube = glm::translate(cube, glm::vec3(0.0f));
@@ -208,4 +222,17 @@ void ChunkG::UpdateChunkIfHeIsDirty(const std::vector<ChunkG>& Chunks, const std
     }
 }
 
-
+void ChunkG::printMat4(const std::string& name, const glm::mat4& mat) {
+    std::cout << "=== " << name << " ===\n";
+    for (int row = 0; row < 4; ++row) {
+        std::cout << "[ ";
+        for (int col = 0; col < 4; ++col) {
+            float val = mat[col][row];
+            if (std::abs(val) < 1e-6f) val = 0.0f; // czyści brzydkie -0.0000
+            std::cout << std::fixed << std::setprecision(3) << std::setw(8) << val;
+            if (col < 3) std::cout << " ";
+        }
+        std::cout << " ]\n";
+    }
+    std::cout << "==========================\n";
+}
